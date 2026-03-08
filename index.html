@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RAG Simulator</title>
+
+<style>
+
+body{
+font-family:system-ui,-apple-system,Segoe UI,Roboto;
+background:#0f172a;
+color:white;
+margin:0;
+padding:40px;
+}
+
+h1{
+text-align:center;
+margin-bottom:40px;
+}
+
+.container{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:20px;
+}
+
+.card{
+background:#1e293b;
+padding:20px;
+border-radius:10px;
+box-shadow:0 10px 25px rgba(0,0,0,0.3);
+}
+
+textarea{
+width:100%;
+height:120px;
+background:#0f172a;
+color:white;
+border:1px solid #334155;
+border-radius:6px;
+padding:10px;
+}
+
+button{
+margin-top:10px;
+padding:10px 15px;
+border:none;
+border-radius:6px;
+background:#3b82f6;
+color:white;
+cursor:pointer;
+}
+
+button:hover{
+background:#2563eb;
+}
+
+.step{
+margin-top:10px;
+padding:10px;
+background:#0f172a;
+border-radius:6px;
+border:1px solid #334155;
+}
+
+.highlight{
+background:#065f46;
+}
+
+.output{
+white-space:pre-wrap;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>RAG Pipeline Simulator</h1>
+
+<div class="container">
+
+<div class="card">
+<h3>1. Documents</h3>
+
+<textarea id="docs">
+Paris is the capital of France.
+Berlin is the capital of Germany.
+Tokyo is the capital of Japan.
+France is famous for the Eiffel Tower.
+Germany has a strong automobile industry.
+</textarea>
+
+<button onclick="chunkDocs()">Chunk Documents</button>
+
+<div id="chunks" class="step"></div>
+
+</div>
+
+
+<div class="card">
+<h3>2. Vector Database (Simulated)</h3>
+
+<button onclick="embedDocs()">Create Embeddings</button>
+
+<div id="vectors" class="step"></div>
+
+</div>
+
+
+<div class="card">
+<h3>3. User Query</h3>
+
+<input id="query" style="width:100%;padding:10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:white" placeholder="Ask a question">
+
+<button onclick="runSearch()">Retrieve Relevant Chunks</button>
+
+<div id="retrieval" class="step"></div>
+
+</div>
+
+
+<div class="card">
+<h3>4. Augmented Prompt</h3>
+
+<div id="augmented" class="step output"></div>
+
+<button onclick="generateAnswer()">Generate Answer</button>
+
+<div id="answer" class="step output"></div>
+
+</div>
+
+</div>
+
+
+<script>
+
+let chunks=[]
+let vectors=[]
+let retrieved=[]
+
+function chunkDocs(){
+
+let docs=document.getElementById("docs").value
+
+chunks=docs.split("\n").filter(x=>x.trim())
+
+let html=""
+
+chunks.forEach((c,i)=>{
+
+html+=`Chunk ${i+1}: ${c}<br><br>`
+
+})
+
+document.getElementById("chunks").innerHTML=html
+
+}
+
+function fakeEmbedding(text){
+
+let words=text.toLowerCase().split(" ")
+
+let vector={}
+
+words.forEach(w=>{
+vector[w]=(vector[w]||0)+1
+})
+
+return vector
+
+}
+
+function embedDocs(){
+
+vectors=[]
+
+chunks.forEach(chunk=>{
+
+vectors.push({
+text:chunk,
+vector:fakeEmbedding(chunk)
+})
+
+})
+
+let html=""
+
+vectors.forEach((v,i)=>{
+
+html+=`Vector ${i+1}: ${JSON.stringify(v.vector)}<br><br>`
+
+})
+
+document.getElementById("vectors").innerHTML=html
+
+}
+
+function similarity(v1,v2){
+
+let score=0
+
+for(let k in v1){
+
+if(v2[k]){
+score+=Math.min(v1[k],v2[k])
+}
+
+}
+
+return score
+
+}
+
+function runSearch(){
+
+let q=document.getElementById("query").value
+
+let qvec=fakeEmbedding(q)
+
+let scores=vectors.map(v=>{
+
+return{
+text:v.text,
+score:similarity(qvec,v.vector)
+}
+
+})
+
+scores.sort((a,b)=>b.score-a.score)
+
+retrieved=scores.slice(0,2)
+
+let html="Top Retrieved Chunks:<br><br>"
+
+retrieved.forEach(r=>{
+
+html+=`<div class="highlight">${r.text}</div><br>`
+
+})
+
+document.getElementById("retrieval").innerHTML=html
+
+let aug="Context:\n\n"
+
+retrieved.forEach(r=>{
+aug+=r.text+"\n"
+})
+
+aug+=`\nQuestion:\n${q}`
+
+document.getElementById("augmented").innerText=aug
+
+}
+
+function generateAnswer(){
+
+if(retrieved.length==0){
+alert("Run retrieval first")
+return
+}
+
+let context=retrieved.map(x=>x.text).join(" ")
+
+let q=document.getElementById("query").value
+
+let answer="Simulated LLM Answer:\n\n"
+
+answer+=`Using retrieved context: ${context}\n\n`
+
+answer+=`Answer: Based on the retrieved information, the likely answer to "${q}" is found within the provided context.`
+
+document.getElementById("answer").innerText=answer
+
+}
+
+</script>
+
+</body>
+</html>
